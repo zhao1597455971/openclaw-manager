@@ -38,7 +38,7 @@ OpenClaw Manager 提供了一个直观的图形界面来管理 OpenClaw 配置�
 
 ### 方式一：安装包
 
-下载最新版本的安装包：[Releases](https://github.com/your-username/openclaw-manager/releases)
+下载最新版本的安装包：[Releases](https://github.com/zhao1597455971/openclaw-manager/releases)
 
 运行 `OpenClaw管理器_Setup.exe` 安装即可。
 
@@ -46,7 +46,7 @@ OpenClaw Manager 提供了一个直观的图形界面来管理 OpenClaw 配置�
 
 ```bash
 # 克隆仓库
-git clone https://github.com/your-username/openclaw-manager.git
+git clone https://github.com/zhao1597455971/openclaw-manager.git
 cd openclaw-manager
 
 # 安装依赖
