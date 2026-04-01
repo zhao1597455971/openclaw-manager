@@ -5,6 +5,17 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.41-blue.svg)](https://flutter.dev)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)]()
+[![Made with AI](https://img.shields.io/badge/Made%20with-AI-purple.svg)]()
+
+---
+
+## 项目灵感
+
+在使用 OpenClaw 的过程中，我发现市面上现有的可视化管理工具普遍存在**过于复杂、功能冗杂**的问题。在 Docker 环境下部署这些工具更是繁琐，对于只想简单管理配置文件的用户来说门槛太高。
+
+于是我想：**能不能做一个轻量化的配置文件管理工具？** 只需要几个常用功能，无需部署，双击即用。
+
+这个项目完全由 AI 搭建实现，包括代码编写、README 撰写以及 GitHub 仓库上传，希望能为 OpenClaw 社区提供一个简洁实用的选择。
 
 ---
 
