@@ -1,0 +1,149 @@
+# OpenClaw Manager
+
+> OpenClaw 配置文件可视化管理工具
+
+[![Flutter](https://img.shields.io/badge/Flutter-3.41-blue.svg)](https://flutter.dev)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)]()
+
+---
+
+## 痛点
+
+OpenClaw 的配置文件 `openclaw.json` 是一个复杂的 JSON 结构，包含了 API 渠道、消息渠道、智能体、网关设置等多个模块。手动编辑这个文件存在以下问题：
+
+- **格式易错**：JSON 手动编辑容易出现格式错误，导致 OpenClaw 无法启动
+- **效率低下**：添加/删除 API 渠道需要手动编辑多处配置
+- **测试困难**：无法快速测试 API 渠道的连通性
+- **管理复杂**：多渠道、多智能体的配置关系难以维护
+- **无备份机制**：直接修改原始文件风险较大
+
+## 解决方案
+
+OpenClaw Manager 提供了一个直观的图形界面来管理 OpenClaw 配置文件：
+
+### 核心功能
+
+| 功能模块 | 说明 |
+|---------|------|
+| **API 渠道管理** | 添加、编辑、删除 API 渠道（OpenAI、Anthropic 等） |
+| **模型管理** | 从 API 自动获取可用模型，批量添加到配置 |
+| **连接测试** | 测试单个 API 渠道或模型的连通性 |
+| **消息渠道** | 查看 Telegram、微信等消息渠道配置及绑定关系 |
+| **智能体管理** | 查看 Agents 列表，快速切换默认模型 |
+| **自动备份** | 每次保存前自动创建带时间戳的备份文件 |
+| **路径记忆** | 自动记住上次打开的配置文件路径 |
+
+## 安装
+
+### 方式一：安装包
+
+下载最新版本的安装包：[Releases](https://github.com/your-username/openclaw-manager/releases)
+
+运行 `OpenClaw管理器_Setup.exe` 安装即可。
+
+### 方式二：从源码构建
+
+```bash
+# 克隆仓库
+git clone https://github.com/your-username/openclaw-manager.git
+cd openclaw-manager
+
+# 安装依赖
+flutter pub get
+
+# 构建 Windows 版本
+flutter build windows --release
+```
+
+## 使用方法
+
+### 1. 选择配置文件
+
+启动程序后，点击「选择配置文件」按钮，选择你的 `openclaw.json` 文件。
+
+如果你的 OpenClaw 部署在 NAS 上，确保 NAS 已映射为本地网络驱动器。
+
+### 2. 管理 API 渠道
+
+- **添加渠道**：点击「添加渠道」，填写 Base URL、API Key 等信息
+- **获取模型**：点击渠道右侧的「获取模型」按钮，自动从 API 获取可用模型列表
+- **测试连接**：点击模型右侧的播放按钮测试单个模型
+
+### 3. 管理消息渠道
+
+查看 Telegram、微信等消息渠道的配置，包括：
+- Bot Token
+- 子账号配置
+- 绑定的 Agents
+
+### 4. 管理 Agents
+
+查看所有智能体列表，直接在下拉框中切换默认模型。
+
+### 5. 保存配置
+
+点击左侧「保存配置」按钮，程序会：
+1. 自动创建备份文件（格式：`openclaw.json.bak.2024-04-01T12-00-00`）
+2. 保存新的配置文件
+
+## 支持的配置项
+
+### API 渠道
+
+- OpenAI
+- Anthropic
+- DeepSeek
+- 阿里通义
+- Moonshot
+- Ollama
+- Google
+- Azure
+- 自定义渠道
+
+### 消息渠道
+
+- Telegram
+- Discord
+- 微信（通过 openclaw-weixin 插件）
+- WhatsApp
+- Slack
+- Matrix
+
+## 技术栈
+
+- **Flutter 3.41** - 跨平台 UI 框架
+- **Provider** - 状态管理
+- **SharedPreferences** - 本地配置存储
+- **File Picker** - 文件选择
+
+## 项目结构
+
+```
+lib/
+├── main.dart                    # 应用入口
+├── models/
+│   └── openclaw_config.dart     # 配置文件模型
+├── providers/
+│   └── openclaw_provider.dart   # 状态管理
+├── screens/
+│   └── config_home_screen.dart  # 主界面
+└── widgets/
+    ├── provider_card.dart       # API 渠道卡片
+    ├── provider_dialog.dart     # 渠道编辑对话框
+    ├── channel_card.dart        # 消息渠道卡片
+    └── fetch_models_dialog.dart # 获取模型对话框
+```
+
+## 贡献
+
+欢迎提交 Issue 和 Pull Request！
+
+## License
+
+MIT License
+
+## 致谢
+
+- [OpenClaw](https://github.com/openclaw/openclaw) - 优秀的 AI Agent 平台
+- [Flutter](https://flutter.dev) - 跨平台 UI 框架
