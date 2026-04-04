@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/openclaw_config.dart';
+import '../services/nas_ssh_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class OpenClawProvider extends ChangeNotifier {
@@ -9,17 +10,32 @@ class OpenClawProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   String? _selectedFilePath;
+  NasSshService? _sshService;
+  bool _isSshConnected = false;
+  String _containerName = 'openclaw';
+  bool _hasSshSetup = false;
 
   OpenClawConfig? get config => _config;
   bool get isLoading => _isLoading;
   String? get error => _error;
   String? get selectedFilePath => _selectedFilePath;
   bool get hasConfig => _config != null;
+  bool get isSshConnected => _isSshConnected;
+  String get containerName => _containerName;
+  bool get hasSshSetup => _hasSshSetup;
+  NasSshService? get sshService => _sshService;
+  String get sshHost => _sshService?.host ?? '';
+  int get sshPort => _sshService?.port ?? 22;
 
-  // 记住上次文件路径
   static const _lastFileKey = 'last_config_file';
+  static const _sshHostKey = 'ssh_host';
+  static const _sshPortKey = 'ssh_port';
+  static const _sshUserKey = 'ssh_username';
+  static const _sshPassKey = 'ssh_password';
+  static const _sshContainerKey = 'ssh_container';
+  static const _sshSetupKey = 'ssh_setup_done';
 
-  // 初始化时加载上次的配置文件
+  // 初始化时加载配置
   Future<void> initLastConfig() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -30,9 +46,25 @@ class OpenClawProvider extends ChangeNotifier {
           await loadConfig(lastPath);
         }
       }
+      // 检查 SSH 是否已设置过
+      _hasSshSetup = prefs.getBool(_sshSetupKey) ?? false;
+      if (_hasSshSetup) {
+        final savedHost = prefs.getString(_sshHostKey);
+        final savedPort = prefs.getInt(_sshPortKey);
+        final savedUser = prefs.getString(_sshUserKey);
+        final savedPass = prefs.getString(_sshPassKey);
+        final savedContainer = prefs.getString(_sshContainerKey);
+        
+        if (savedHost != null && savedUser != null && savedPass != null) {
+          _containerName = savedContainer ?? 'openclaw';
+          // 自动连接
+          await connectSsh(savedHost, savedPort ?? 22, savedUser, savedPass, _containerName);
+        }
+      }
     } catch (e) {
       // 静默失败
     }
+    notifyListeners();
   }
 
   Future<void> loadConfig(String path) async {
@@ -40,14 +72,19 @@ class OpenClawProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      _config = await OpenClawConfig.loadFromFile(path);
+      final file = File(path);
+      if (!await file.exists()) {
+        throw Exception('配置文件不存在: $path');
+      }
+      final content = await file.readAsString();
+      final jsonData = json.decode(content) as Map<String, dynamic>;
+      _config = OpenClawConfig(config: jsonData, filePath: path);
       _selectedFilePath = path;
-      _error = null;
-      // 保存路径
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_lastFileKey, path);
+      _error = null;
     } catch (e) {
-      _error = e.toString();
+      _error = '加载配置失败: ${e.toString()}';
       _config = null;
     } finally {
       _isLoading = false;
@@ -70,7 +107,111 @@ class OpenClawProvider extends ChangeNotifier {
     }
   }
 
-  // 测试 provider 连接
+  // ========== SSH 连接 ==========
+  Future<void> connectSsh(String host, int port, String username, String password, String containerName) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      _sshService = NasSshService(host: host, port: port, username: username, password: password);
+      final connected = await _sshService!.connect();
+      
+      if (!connected) {
+        throw Exception('无法连接到 SSH 服务器');
+      }
+
+      _containerName = containerName;
+      _isSshConnected = true;
+      _hasSshSetup = true;
+
+      // 保存连接信息
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_sshHostKey, host);
+      await prefs.setInt(_sshPortKey, port);
+      await prefs.setString(_sshUserKey, username);
+      await prefs.setString(_sshPassKey, password);
+      await prefs.setString(_sshContainerKey, containerName);
+      await prefs.setBool(_sshSetupKey, true);
+
+      _error = null;
+    } catch (e) {
+      _error = 'SSH 连接失败: ${e.toString()}';
+      _sshService = null;
+      _isSshConnected = false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> disconnectSsh() async {
+    await _sshService?.disconnect();
+    _sshService = null;
+    _isSshConnected = false;
+    notifyListeners();
+  }
+
+  Future<void> clearSshSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_sshHostKey);
+    await prefs.remove(_sshPortKey);
+    await prefs.remove(_sshUserKey);
+    await prefs.remove(_sshPassKey);
+    await prefs.remove(_sshContainerKey);
+    await prefs.setBool(_sshSetupKey, false);
+    _hasSshSetup = false;
+    await disconnectSsh();
+    notifyListeners();
+  }
+
+  // ========== OpenClaw Docker 命令 ==========
+  Future<String?> restartGateway() async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.restartGateway(containerName: _containerName);
+  }
+
+  Future<String?> viewLogs({int lines = 100}) async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.viewLogs(containerName: _containerName, lines: lines);
+  }
+
+  Future<String?> status() async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.status(containerName: _containerName);
+  }
+
+  Future<String?> version() async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.version(containerName: _containerName);
+  }
+
+  Future<String?> health() async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.health(containerName: _containerName);
+  }
+
+  Future<String?> restartAgent(String agentId) async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.restartAgent(agentId, containerName: _containerName);
+  }
+
+  Future<String?> listChannels() async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.listChannels(containerName: _containerName);
+  }
+
+  Future<String?> testApi(String provider) async {
+    if (!_isSshConnected || _sshService == null) return '未连接 SSH';
+    return _sshService!.testApi(provider, containerName: _containerName);
+  }
+
+  Future<List<String>> listContainers() async {
+    if (!_isSshConnected || _sshService == null) return [];
+    return _sshService!.listContainers();
+  }
+
+  // ========== 测试 API ==========
   Future<String?> testProviderConnection(Map<String, dynamic> provider) async {
     final baseUrl = provider['baseUrl'] as String? ?? '';
     final apiKey = provider['apiKey'] as String? ?? '';
@@ -96,7 +237,6 @@ class OpenClawProvider extends ChangeNotifier {
     }
   }
 
-  // 测试单个模型
   Future<String?> testModel(Map<String, dynamic> provider, String modelId) async {
     final baseUrl = provider['baseUrl'] as String? ?? '';
     final apiKey = provider['apiKey'] as String? ?? '';
@@ -127,13 +267,11 @@ class OpenClawProvider extends ChangeNotifier {
     }
   }
 
-  // 从 provider 获取模型列表
   Future<List<Map<String, dynamic>>> fetchModelsFromProvider(Map<String, dynamic> provider) async {
     final baseUrl = provider['baseUrl'] as String? ?? '';
     final apiKey = provider['apiKey'] as String? ?? '';
     if (baseUrl.isEmpty) throw Exception('Base URL 不能为空');
 
-    // 尝试不同的 URL 模式
     final urlPatterns = <String>[];
     if (baseUrl.endsWith('/v1')) {
       urlPatterns.add('$baseUrl/models');
@@ -159,7 +297,6 @@ class OpenClawProvider extends ChangeNotifier {
         final response = await request.close();
         final body = await response.transform(utf8.decoder).join();
         client.close();
-
         if (response.statusCode == 200) {
           final data = jsonDecode(body);
           final models = data['data'] as List? ?? [];
@@ -178,19 +315,16 @@ class OpenClawProvider extends ChangeNotifier {
     throw Exception(lastError ?? '所有 URL 均失败');
   }
 
-  // 添加模型到 provider
   void addModelsToProvider(String providerId, List<Map<String, dynamic>> newModels) {
     _config?.addModelsToProvider(providerId, newModels);
     notifyListeners();
   }
 
-  // 从 provider 移除模型
   void removeModelFromProvider(String providerId, String modelId) {
     _config?.removeModelFromProvider(providerId, modelId);
     notifyListeners();
   }
 
-  // 更新 agent 默认模型
   void updateAgentModel(String agentId, String newModel) {
     _config?.updateAgentModel(agentId, newModel);
     notifyListeners();
@@ -217,15 +351,15 @@ class OpenClawProvider extends ChangeNotifier {
   // ========== Channels ==========
   List<Map<String, dynamic>> get channels => _config?.getChannelList() ?? [];
 
+  void removeChannel(String type) {
+    _config?.removeChannel(type);
+    notifyListeners();
+  }
+
   List<Map<String, dynamic>> get bindings => _config?.getBindings() ?? [];
 
   List<Map<String, dynamic>> getBindingsForChannel(String channelType) {
     return _config?.getBindingsForChannel(channelType) ?? [];
-  }
-
-  void removeChannel(String type) {
-    _config?.removeChannel(type);
-    notifyListeners();
   }
 
   // ========== Agents ==========

@@ -6,6 +6,8 @@ import '../widgets/provider_card.dart';
 import '../widgets/provider_dialog.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/fetch_models_dialog.dart';
+import '../widgets/ssh_connection_dialog.dart';
+import 'ssh_commands_screen.dart';
 
 class ConfigHomeScreen extends StatefulWidget {
   const ConfigHomeScreen({super.key});
@@ -20,9 +22,61 @@ class _ConfigHomeScreenState extends State<ConfigHomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OpenClawProvider>().initLastConfig();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final provider = context.read<OpenClawProvider>();
+      await provider.initLastConfig();
+      
+      // 首次启动引导 - 如果没有SSH设置就弹出
+      if (!provider.hasSshSetup) {
+        _showFirstTimeWizard(context);
+      }
     });
+  }
+
+  void _showFirstTimeWizard(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.rocket_launch, size: 24),
+            SizedBox(width: 8),
+            Text('欢迎使用 OpenClaw Manager'),
+          ],
+        ),
+        content: const SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('请选择你要进行的操作：'),
+              SizedBox(height: 16),
+              Text('1. 选择本地配置文件 - 管理已存在的 openclaw.json'),
+              SizedBox(height: 8),
+              Text('2. 连接 NAS - 通过 SSH 执行 OpenClaw 命令'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _selectConfigFile(context);
+            },
+            child: const Text('选择配置文件'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _showSshConnectionDialog(context, true);
+            },
+            child: const Text('连接 NAS'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -116,6 +170,7 @@ class _ConfigHomeScreenState extends State<ConfigHomeScreen> {
               _buildNavItem(Icons.cloud, 'API 渠道', 0, provider.hasConfig),
               _buildNavItem(Icons.chat_bubble, '消息渠道', 1, provider.hasConfig),
               _buildNavItem(Icons.smart_toy, 'Agents', 2, provider.hasConfig),
+              _buildNavItem(Icons.terminal, 'SSH 命令', 3, provider.hasSshSetup),
               const Spacer(),
               if (provider.hasConfig)
                 Container(
@@ -160,7 +215,21 @@ class _ConfigHomeScreenState extends State<ConfigHomeScreen> {
     return Consumer<OpenClawProvider>(
       builder: (context, provider, child) {
         if (provider.isLoading) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  provider.selectedFilePath != null 
+                    ? '正在读取配置文件...'
+                    : '正在加载...',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          );
         }
         if (provider.error != null) {
           return Center(
@@ -198,6 +267,7 @@ class _ConfigHomeScreenState extends State<ConfigHomeScreen> {
           case 0: return _buildProviderView(context, provider);
           case 1: return _buildChannelView(context, provider);
           case 2: return _buildAgentView(context, provider);
+          case 3: return const SshCommandsScreen();
           default: return const SizedBox();
         }
       },
@@ -418,12 +488,34 @@ class _ConfigHomeScreenState extends State<ConfigHomeScreen> {
 
   Future<void> _selectConfigFile(BuildContext context) async {
     final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['json', 'json5'],
+      type: FileType.any,
+      dialogTitle: '选择 OpenClaw 配置文件',
+      allowMultiple: false,
     );
-    if (result != null && result.files.single.path != null && context.mounted) {
-      await context.read<OpenClawProvider>().loadConfig(result.files.single.path!);
+    if (result != null && result.files.isNotEmpty && context.mounted) {
+      final path = result.files.first.path;
+      if (path != null && (path.endsWith('.json') || path.endsWith('.json5'))) {
+        await context.read<OpenClawProvider>().loadConfig(path);
+      }
     }
+  }
+
+  void _showSshConnectionDialog(BuildContext context, bool isFirstTime) {
+    showDialog(
+      context: context,
+      builder: (context) => SshConnectionDialog(
+        isFirstTime: isFirstTime,
+        onConnect: (host, port, username, password, containerName) async {
+          final provider = context.read<OpenClawProvider>();
+          await provider.connectSsh(host, port, username, password, containerName);
+          if (provider.error != null && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(provider.error!), backgroundColor: Colors.red),
+            );
+          }
+        },
+      ),
+    );
   }
 
   Future<void> _saveConfig(BuildContext context) async {
