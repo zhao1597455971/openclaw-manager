@@ -41,7 +41,7 @@ OpenClaw Manager 提供了一个直观的图形界面来管理 OpenClaw 配置�
 | **模型管理** | 从 API 自动获取可用模型，批量添加到配置 |
 | **连接测试** | 测试单个 API 渠道或模型的连通性 |
 | **消息渠道** | 查看 Telegram、微信等消息渠道配置及绑定关系 |
-| **智能体管理** | 查看 Agents 列表，快速切换默认模型 |
+| **智能体管理** | 管理 `agents.defaults.model`、`agents.defaults.models` 及单个 Agent 的模型覆盖 |
 | **自动备份** | 每次保存前自动创建带时间戳的备份文件 |
 | **路径记忆** | 自动记住上次打开的配置文件路径 |
 | **SSH 远程管理** | 通过 SSH 连接 NAS，远程执行 OpenClaw 命令 |
@@ -104,7 +104,7 @@ flutter build windows --release
 
 ### 4. 管理 Agents
 
-查看所有智能体列表，直接在下拉框中切换默认模型。
+查看所有智能体列表，管理全局默认模型、`agents.defaults.models` 模型目录，以及单个 Agent 的模型覆盖关系。
 
 ### 5. 保存配置
 

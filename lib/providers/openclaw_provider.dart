@@ -54,11 +54,17 @@ class OpenClawProvider extends ChangeNotifier {
         final savedUser = prefs.getString(_sshUserKey);
         final savedPass = prefs.getString(_sshPassKey);
         final savedContainer = prefs.getString(_sshContainerKey);
-        
+
         if (savedHost != null && savedUser != null && savedPass != null) {
           _containerName = savedContainer ?? 'openclaw';
           // 自动连接
-          await connectSsh(savedHost, savedPort ?? 22, savedUser, savedPass, _containerName);
+          await connectSsh(
+            savedHost,
+            savedPort ?? 22,
+            savedUser,
+            savedPass,
+            _containerName,
+          );
         }
       }
     } catch (e) {
@@ -108,15 +114,26 @@ class OpenClawProvider extends ChangeNotifier {
   }
 
   // ========== SSH 连接 ==========
-  Future<void> connectSsh(String host, int port, String username, String password, String containerName) async {
+  Future<void> connectSsh(
+    String host,
+    int port,
+    String username,
+    String password,
+    String containerName,
+  ) async {
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      _sshService = NasSshService(host: host, port: port, username: username, password: password);
+      _sshService = NasSshService(
+        host: host,
+        port: port,
+        username: username,
+        password: password,
+      );
       final connected = await _sshService!.connect();
-      
+
       if (!connected) {
         throw Exception('无法连接到 SSH 服务器');
       }
@@ -215,14 +232,20 @@ class OpenClawProvider extends ChangeNotifier {
   Future<String?> testProviderConnection(Map<String, dynamic> provider) async {
     final baseUrl = provider['baseUrl'] as String? ?? '';
     final apiKey = provider['apiKey'] as String? ?? '';
-    if (baseUrl.isEmpty) return 'Base URL 不能为空';
+    if (baseUrl.isEmpty) {
+      return 'Base URL 不能为空';
+    }
     try {
-      final url = baseUrl.endsWith('/') ? '${baseUrl}v1/models' : '$baseUrl/v1/models';
+      final url = baseUrl.endsWith('/')
+          ? '${baseUrl}v1/models'
+          : '$baseUrl/v1/models';
       final uri = Uri.parse(url);
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 10);
       final request = await client.getUrl(uri);
-      if (apiKey.isNotEmpty) request.headers.set('Authorization', 'Bearer $apiKey');
+      if (apiKey.isNotEmpty) {
+        request.headers.set('Authorization', 'Bearer $apiKey');
+      }
       request.headers.set('Content-Type', 'application/json');
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
@@ -237,23 +260,36 @@ class OpenClawProvider extends ChangeNotifier {
     }
   }
 
-  Future<String?> testModel(Map<String, dynamic> provider, String modelId) async {
+  Future<String?> testModel(
+    Map<String, dynamic> provider,
+    String modelId,
+  ) async {
     final baseUrl = provider['baseUrl'] as String? ?? '';
     final apiKey = provider['apiKey'] as String? ?? '';
-    if (baseUrl.isEmpty) return 'Base URL 不能为空';
+    if (baseUrl.isEmpty) {
+      return 'Base URL 不能为空';
+    }
     try {
-      final url = baseUrl.endsWith('/') ? '${baseUrl}chat/completions' : '$baseUrl/chat/completions';
+      final url = baseUrl.endsWith('/')
+          ? '${baseUrl}chat/completions'
+          : '$baseUrl/chat/completions';
       final uri = Uri.parse(url);
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 30);
       final request = await client.postUrl(uri);
-      if (apiKey.isNotEmpty) request.headers.set('Authorization', 'Bearer $apiKey');
+      if (apiKey.isNotEmpty) {
+        request.headers.set('Authorization', 'Bearer $apiKey');
+      }
       request.headers.set('Content-Type', 'application/json');
-      request.write(jsonEncode({
-        'model': modelId,
-        'messages': [{'role': 'user', 'content': 'Hi'}],
-        'max_tokens': 10,
-      }));
+      request.write(
+        jsonEncode({
+          'model': modelId,
+          'messages': [
+            {'role': 'user', 'content': 'Hi'},
+          ],
+          'max_tokens': 10,
+        }),
+      );
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
       client.close();
@@ -267,10 +303,14 @@ class OpenClawProvider extends ChangeNotifier {
     }
   }
 
-  Future<List<Map<String, dynamic>>> fetchModelsFromProvider(Map<String, dynamic> provider) async {
+  Future<List<Map<String, dynamic>>> fetchModelsFromProvider(
+    Map<String, dynamic> provider,
+  ) async {
     final baseUrl = provider['baseUrl'] as String? ?? '';
     final apiKey = provider['apiKey'] as String? ?? '';
-    if (baseUrl.isEmpty) throw Exception('Base URL 不能为空');
+    if (baseUrl.isEmpty) {
+      throw Exception('Base URL 不能为空');
+    }
 
     final urlPatterns = <String>[];
     if (baseUrl.endsWith('/v1')) {
@@ -292,7 +332,9 @@ class OpenClawProvider extends ChangeNotifier {
         final client = HttpClient();
         client.connectionTimeout = const Duration(seconds: 15);
         final request = await client.getUrl(uri);
-        if (apiKey.isNotEmpty) request.headers.set('Authorization', 'Bearer $apiKey');
+        if (apiKey.isNotEmpty) {
+          request.headers.set('Authorization', 'Bearer $apiKey');
+        }
         request.headers.set('Content-Type', 'application/json');
         final response = await request.close();
         final body = await response.transform(utf8.decoder).join();
@@ -300,11 +342,15 @@ class OpenClawProvider extends ChangeNotifier {
         if (response.statusCode == 200) {
           final data = jsonDecode(body);
           final models = data['data'] as List? ?? [];
-          return models.map((m) => {
-            'id': m['id'] ?? '',
-            'name': m['id'] ?? '',
-            'input': ['text'],
-          }).toList();
+          return models
+              .map(
+                (m) => {
+                  'id': m['id'] ?? '',
+                  'name': m['id'] ?? '',
+                  'input': ['text'],
+                },
+              )
+              .toList();
         } else {
           lastError = 'HTTP ${response.statusCode} at $url';
         }
@@ -315,7 +361,10 @@ class OpenClawProvider extends ChangeNotifier {
     throw Exception(lastError ?? '所有 URL 均失败');
   }
 
-  void addModelsToProvider(String providerId, List<Map<String, dynamic>> newModels) {
+  void addModelsToProvider(
+    String providerId,
+    List<Map<String, dynamic>> newModels,
+  ) {
     _config?.addModelsToProvider(providerId, newModels);
     notifyListeners();
   }
@@ -327,6 +376,11 @@ class OpenClawProvider extends ChangeNotifier {
 
   void updateAgentModel(String agentId, String newModel) {
     _config?.updateAgentModel(agentId, newModel);
+    notifyListeners();
+  }
+
+  void clearAgentModelOverride(String agentId) {
+    _config?.clearAgentModelOverride(agentId);
     notifyListeners();
   }
 
@@ -364,4 +418,37 @@ class OpenClawProvider extends ChangeNotifier {
 
   // ========== Agents ==========
   List<Map<String, dynamic>> get agents => _config?.getAgentList() ?? [];
+
+  Map<String, dynamic> get agentDefaultModels =>
+      _config?.getAgentDefaultModels() ?? {};
+
+  List<String> get agentAllowedModelIds {
+    final keys = agentDefaultModels.keys
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    keys.sort();
+    return keys;
+  }
+
+  String get agentsDefaultPrimaryModel =>
+      _config?.getAgentsDefaultPrimaryModel() ?? '';
+
+  String getAgentPrimaryModel(String agentId) =>
+      _config?.getAgentPrimaryModel(agentId) ?? '';
+
+  void updateAgentsDefaultPrimaryModel(String newModel) {
+    _config?.updateAgentsDefaultPrimaryModel(newModel);
+    notifyListeners();
+  }
+
+  void clearAgentsDefaultPrimaryModel() {
+    _config?.clearAgentsDefaultPrimaryModel();
+    notifyListeners();
+  }
+
+  void replaceAgentDefaultModels(Map<String, dynamic> models) {
+    _config?.replaceAgentDefaultModels(models);
+    notifyListeners();
+  }
 }

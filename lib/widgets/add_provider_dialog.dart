@@ -156,12 +156,23 @@ class _AddProviderDialogState extends State<AddProviderDialog> {
                   },
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _modelController,
-                  decoration: const InputDecoration(
-                    labelText: '默认模型 (可选)',
-                    hintText: 'gpt-4o, claude-3-5-sonnet-20241022',
-                    prefixIcon: Icon(Icons.psychology),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 18, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          '添加渠道后，点击"获取模型"按钮自动获取模型列表',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

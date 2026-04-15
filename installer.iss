@@ -1,13 +1,13 @@
 [Setup]
 AppId={{B2C3D4E5-F6A7-8901-BCDE-F12345678901}
 AppName=OpenClaw管理器
-AppVersion=1.1.0
-AppVerName=OpenClaw管理器 1.1.0
+AppVersion=1.1.2
+AppVerName=OpenClaw管理器 1.1.2
 AppPublisher=Openclaw
 DefaultDirName={autopf}\OpenClaw管理器
 DefaultGroupName=OpenClaw管理器
-OutputDir=..\build\windows\installer
-OutputBaseFilename=OpenClaw管理器_1.1.0_Setup
+OutputDir=build\windows\installer
+OutputBaseFilename=OpenClaw管理器_1.1.2_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

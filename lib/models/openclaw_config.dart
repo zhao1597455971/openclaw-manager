@@ -23,15 +23,21 @@ class OpenClawConfig {
 
   Future<String> backup() async {
     final file = File(filePath);
-    final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
+    final timestamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
     final backupPath = '$filePath.bak.$timestamp';
     await file.copy(backupPath);
     return backupPath;
   }
 
   // ========== Models/Providers ==========
-  Map<String, dynamic> get models => config['models'] as Map<String, dynamic>? ?? {};
-  Map<String, dynamic> get providers => models['providers'] as Map<String, dynamic>? ?? {};
+  Map<String, dynamic> get models =>
+      config['models'] as Map<String, dynamic>? ?? {};
+  Map<String, dynamic> get providers =>
+      models['providers'] as Map<String, dynamic>? ?? {};
 
   List<Map<String, dynamic>> getProviderList() {
     return providers.entries.map((e) {
@@ -72,11 +78,17 @@ class OpenClawConfig {
   }
 
   // 添加模型到 provider
-  void addModelsToProvider(String providerId, List<Map<String, dynamic>> newModels) {
+  void addModelsToProvider(
+    String providerId,
+    List<Map<String, dynamic>> newModels,
+  ) {
     final m = Map<String, dynamic>.from(models);
     final p = Map<String, dynamic>.from(providers);
-    final provider = Map<String, dynamic>.from(p[providerId] as Map<String, dynamic>);
-    final existingModels = (provider['models'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final provider = Map<String, dynamic>.from(
+      p[providerId] as Map<String, dynamic>,
+    );
+    final existingModels =
+        (provider['models'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
     // 去重添加
     final existingIds = existingModels.map((e) => e['id']).toSet();
@@ -97,8 +109,11 @@ class OpenClawConfig {
   void removeModelFromProvider(String providerId, String modelId) {
     final m = Map<String, dynamic>.from(models);
     final p = Map<String, dynamic>.from(providers);
-    final provider = Map<String, dynamic>.from(p[providerId] as Map<String, dynamic>);
-    final existingModels = (provider['models'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final provider = Map<String, dynamic>.from(
+      p[providerId] as Map<String, dynamic>,
+    );
+    final existingModels =
+        (provider['models'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
     existingModels.removeWhere((e) => e['id'] == modelId);
 
@@ -109,13 +124,18 @@ class OpenClawConfig {
   }
 
   // ========== Channels ==========
-  Map<String, dynamic> get channels => config['channels'] as Map<String, dynamic>? ?? {};
+  Map<String, dynamic> get channels =>
+      config['channels'] as Map<String, dynamic>? ?? {};
 
   List<Map<String, dynamic>> getChannelList() {
-    return channels.entries.map((e) => {
-      'type': e.key,
-      'config': e.value as Map<String, dynamic>? ?? {},
-    }).toList();
+    return channels.entries
+        .map(
+          (e) => {
+            'type': e.key,
+            'config': e.value as Map<String, dynamic>? ?? {},
+          },
+        )
+        .toList();
   }
 
   void removeChannel(String type) {
@@ -143,24 +163,120 @@ class OpenClawConfig {
   }
 
   // ========== Agents ==========
-  Map<String, dynamic> get agents => config['agents'] as Map<String, dynamic>? ?? {};
-  Map<String, dynamic> get agentsDefaults => agents['defaults'] as Map<String, dynamic>? ?? {};
+  Map<String, dynamic> get agents =>
+      config['agents'] as Map<String, dynamic>? ?? {};
+  Map<String, dynamic> get agentsDefaults {
+    final a = agents;
+    if (!a.containsKey('defaults') || a['defaults'] == null) {
+      return {};
+    }
+    final def = a['defaults'];
+    return def is Map ? Map<String, dynamic>.from(def) : {};
+  }
+
+  Map<String, dynamic> getAgentDefaultModels() {
+    if (!agentsDefaults.containsKey('models')) return {};
+    final models = agentsDefaults['models'];
+    if (models == null) return {};
+    return models is Map ? Map<String, dynamic>.from(models) : {};
+  }
+
+  String getAgentsDefaultPrimaryModel() {
+    final model = agentsDefaults['model'];
+    if (model is String) return model;
+    if (model is Map && model['primary'] is String) {
+      return model['primary'] as String;
+    }
+    return '';
+  }
+
+  String getAgentPrimaryModel(String agentId) {
+    Map<String, dynamic>? agent;
+    for (final item in getAgentList()) {
+      if (item['id'] == agentId) {
+        agent = item;
+        break;
+      }
+    }
+    if (agent == null) return '';
+
+    final model = agent['model'];
+    if (model is String) return model;
+    if (model is Map && model['primary'] is String) {
+      return model['primary'] as String;
+    }
+    return '';
+  }
+
+  void updateAgentsDefaultPrimaryModel(String newModel) {
+    if (newModel.isEmpty) return;
+
+    final newAgents = Map<String, dynamic>.from(agents);
+    final newDefaults = Map<String, dynamic>.from(agentsDefaults);
+    final currentModel = newDefaults['model'];
+    final newModelConfig = currentModel is Map<String, dynamic>
+        ? Map<String, dynamic>.from(currentModel)
+        : currentModel is Map
+        ? Map<String, dynamic>.from(currentModel)
+        : <String, dynamic>{};
+
+    newModelConfig['primary'] = newModel;
+    newDefaults['model'] = newModelConfig;
+    newAgents['defaults'] = newDefaults;
+    config['agents'] = newAgents;
+  }
+
+  void clearAgentsDefaultPrimaryModel() {
+    final newAgents = Map<String, dynamic>.from(agents);
+    final newDefaults = Map<String, dynamic>.from(agentsDefaults);
+    final currentModel = newDefaults['model'];
+
+    if (currentModel is String) {
+      newDefaults.remove('model');
+    } else if (currentModel is Map) {
+      final newModelConfig = Map<String, dynamic>.from(currentModel);
+      newModelConfig.remove('primary');
+      if (newModelConfig.isEmpty) {
+        newDefaults.remove('model');
+      } else {
+        newDefaults['model'] = newModelConfig;
+      }
+    }
+
+    newAgents['defaults'] = newDefaults;
+    config['agents'] = newAgents;
+  }
+
+  void replaceAgentDefaultModels(Map<String, dynamic> models) {
+    final newAgents = Map<String, dynamic>.from(agents);
+    final newDefaults = Map<String, dynamic>.from(agentsDefaults);
+    newDefaults['models'] = Map<String, dynamic>.from(models);
+    newAgents['defaults'] = newDefaults;
+    config['agents'] = newAgents;
+  }
 
   List<Map<String, dynamic>> getAgentList() {
     final list = agents['list'] as List<dynamic>? ?? [];
     return list.cast<Map<String, dynamic>>();
   }
 
-  // 更新 agent 默认模型
   void updateAgentModel(String agentId, String newModel) {
     final a = Map<String, dynamic>.from(agents);
     final list = (a['list'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
-    for (final agent in list) {
+    for (var i = 0; i < list.length; i++) {
+      final agent = list[i];
       if (agent['id'] == agentId) {
-        final modelConfig = Map<String, dynamic>.from(agent['model'] as Map<String, dynamic>? ?? {});
+        final currentModel = agent['model'];
+        final modelConfig = currentModel is Map<String, dynamic>
+            ? Map<String, dynamic>.from(currentModel)
+            : currentModel is Map
+            ? Map<String, dynamic>.from(currentModel)
+            : <String, dynamic>{};
         modelConfig['primary'] = newModel;
-        agent['model'] = modelConfig;
+        final updatedAgent = Map<String, dynamic>.from(agent);
+        updatedAgent['model'] = modelConfig;
+        list[i] = updatedAgent;
         break;
       }
     }
@@ -169,5 +285,24 @@ class OpenClawConfig {
     config['agents'] = a;
   }
 
-  Map<String, dynamic> get gateway => config['gateway'] as Map<String, dynamic>? ?? {};
+  void clearAgentModelOverride(String agentId) {
+    final a = Map<String, dynamic>.from(agents);
+    final list = (a['list'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+
+    for (final agent in list) {
+      if (agent['id'] == agentId) {
+        final updatedAgent = Map<String, dynamic>.from(agent);
+        updatedAgent.remove('model');
+        final index = list.indexOf(agent);
+        list[index] = updatedAgent;
+        break;
+      }
+    }
+
+    a['list'] = list;
+    config['agents'] = a;
+  }
+
+  Map<String, dynamic> get gateway =>
+      config['gateway'] as Map<String, dynamic>? ?? {};
 }

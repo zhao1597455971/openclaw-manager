@@ -142,19 +142,29 @@ class _ProviderDialogState extends State<ProviderDialog> {
                   },
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _modelsController,
-                  decoration: const InputDecoration(
-                    labelText: '模型列表',
-                    hintText: 'gpt-4o|text,image\nclaude-3|text,image,reasoning',
-                    helperText: '每行一个模型: 模型ID|输入类型[,reasoning]',
-                    prefixIcon: Icon(Icons.psychology),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  maxLines: 5,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) return '请至少添加一个模型';
-                    return null;
-                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.info_outline, size: 18, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          Text('模型列表', style: TextStyle(fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.primary)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        '添加渠道后，点击"获取模型"按钮自动从 API 获取模型列表，无需手动输入。',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -174,6 +184,7 @@ class _ProviderDialogState extends State<ProviderDialog> {
     final modelsText = _modelsController.text.trim();
     final models = <Map<String, dynamic>>[];
 
+    // 解析模型列表（如果有的话）
     for (final line in modelsText.split('\n')) {
       final trimmed = line.trim();
       if (trimmed.isEmpty) continue;
@@ -210,7 +221,7 @@ class _ProviderDialogState extends State<ProviderDialog> {
       'baseUrl': _baseUrlController.text.trim(),
       'apiKey': _apiKeyController.text.trim(),
       'api': _selectedApi,
-      'models': models,
+      if (models.isNotEmpty) 'models': models,
     };
 
     widget.onSave(_idController.text.trim(), config);
